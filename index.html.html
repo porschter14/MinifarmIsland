@@ -1,0 +1,524 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>Mini Farm Island 3D</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root { --glass: rgba(255,255,255,.92); --line: rgba(255,255,255,.82); --green:#08d979; --green-dark:#07994f; --ink:#263746; --muted:#71818c; --gold:#ffc400; }
+  * { box-sizing:border-box; }
+  html,body { margin:0; width:100%; height:100%; overflow:hidden; font-family:'Kanit',sans-serif; color:var(--ink); background:#55c8f5; }
+  #game { position:fixed; inset:0; z-index:0; }
+  #game canvas { display:block; width:100%; height:100%; }
+  .glass { background:var(--glass); border:1px solid var(--line); box-shadow:0 10px 30px rgba(25,74,93,.14), inset 0 1px 0 rgba(255,255,255,.8); backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px); border-radius:17px; }
+  .panel { position:fixed; z-index:5; top:14px; width:min(245px,calc(50vw - 24px)); padding:14px; }
+  #statusPanel { left:14px; }
+  #shopPanel { right:14px; width:min(270px,calc(52vw - 22px)); max-height:calc(100vh - 28px); display:flex; flex-direction:column; }
+  .brand { display:flex; align-items:center; gap:8px; font-size:16px; font-weight:700; letter-spacing:.1px; margin-bottom:12px; }
+  .stat { display:flex; align-items:center; gap:10px; padding:8px 9px; border-radius:12px; background:rgba(246,249,250,.72); margin:7px 0; }
+  .statIcon { width:34px;height:34px;border-radius:11px;display:grid;place-items:center;background:#fff;font-size:18px;box-shadow:0 2px 7px #0000000b; }
+  .stat small { display:block; color:#849098; font-size:11px; line-height:1.1; }
+  .stat strong { display:block; font-size:16px; line-height:1.3; font-weight:600; }
+  button { font-family:inherit; border:0; cursor:pointer; transition:transform .12s ease,filter .12s ease,background .12s ease; }
+  button:hover:not(:disabled) { filter:brightness(1.04); transform:translateY(-1px); }
+  button:active:not(:disabled) { transform:translateY(1px) scale(.99); }
+  button:disabled { opacity:.42; cursor:not-allowed; filter:grayscale(.3); }
+  #sellBtn { width:100%; margin-top:7px; padding:10px 8px; border-radius:11px; background:linear-gradient(180deg,#ffdc00,#ff9f00); color:#fff; font-weight:700; box-shadow:0 4px 0 #d98500; }
+  #sellBtn:disabled { background:#b9bec1; box-shadow:0 3px 0 #a3a9ac; color:#fff; }
+  .hint { text-align:center; color:#849198; font-size:11px; margin-top:8px; line-height:1.4; }
+  .tabs { display:flex; gap:5px; border-bottom:1px solid #dbe3e6; margin-bottom:9px; flex-shrink:0; }
+  .tab { flex:1; padding:6px 4px 8px; color:#75828a; background:transparent; font-weight:600; font-size:12px; border-bottom:3px solid transparent; }
+  .tab.active { color:#079b52; border-bottom-color:#08d979; }
+  #shopContent { overflow:auto; padding:1px 1px 4px; scrollbar-width:thin; }
+  .shopItem { width:100%; display:flex; align-items:center; justify-content:space-between; gap:8px; padding:9px 10px; margin:0 0 7px; text-align:left; border-radius:12px; color:#34424c; background:rgba(255,255,255,.88); border:1px solid #d9e1e4; box-shadow:0 2px 0 rgba(23,46,55,.06); }
+  .shopItem.selected { border:2px solid #08d979; background:rgba(222,255,235,.98); padding:8px 9px; }
+  .itemMain { min-width:0; }
+  .itemName { font-size:13px; font-weight:600; line-height:1.35; }
+  .itemMeta { font-size:10px; color:#8c989d; line-height:1.45; }
+  .price { text-align:right; white-space:nowrap; font-size:11px; font-weight:600; color:#079c57; }
+  .cost { color:#e26d5d; }
+  .sectionLabel { font-size:11px; color:#8a969c; margin:4px 3px 7px; }
+  #bottomHint { position:fixed; z-index:4; bottom:22px; left:50%; transform:translateX(-50%); padding:9px 19px; border-radius:30px; color:#fff; background:rgba(35,66,72,.72); backdrop-filter:blur(8px); font-size:12px; white-space:nowrap; max-width:calc(100vw - 24px); text-align:center; }
+  #bottomHint b { color:#ffdc37; font-weight:600; }
+  #robotTag { position:fixed; z-index:4; display:none; transform:translate(-50%,-100%); padding:3px 10px; border-radius:9px; color:#ffe52e; background:#293e48; border:2px solid #f2ce27; box-shadow:0 3px 9px #0003; font-size:12px; font-weight:700; white-space:nowrap; pointer-events:none; }
+  #robotHit { position:fixed; z-index:3; display:none; width:72px; height:115px; transform:translate(-50%,-50%); cursor:pointer; background:transparent; border-radius:24px; }
+  #modalBackdrop { display:none; position:fixed; inset:0; z-index:20; align-items:center; justify-content:center; padding:16px; background:rgba(14,31,38,.56); backdrop-filter:blur(5px); }
+  #quizModal { width:min(410px,100%); padding:24px 25px 20px; text-align:center; border:3px solid #19a9ef; border-radius:19px; background:#fff; box-shadow:0 18px 55px #102b3c55; }
+  #quizModal h2 { margin:0 0 4px; color:#087fb8; font-size:21px; }
+  #quizModal p { margin:0 0 15px; color:#8b969d; font-size:12px; }
+  #question { padding:15px 8px; border-radius:13px; background:#f0f3f6; font-size:29px; font-weight:700; color:#334453; margin-bottom:13px; }
+  #answers { display:grid; grid-template-columns:1fr 1fr; gap:9px; }
+  .answer { padding:13px 8px; border-radius:11px; background:linear-gradient(135deg,#20b5f4,#087fd0); color:#fff; font-size:16px; font-weight:700; box-shadow:0 4px 0 #086cad; }
+  #quizFeedback { min-height:22px; padding-top:8px; font-size:12px; font-weight:600; }
+  #closeQuiz { margin-top:8px; padding:7px 16px; color:white; border-radius:8px; background:#e75243; font-size:12px; }
+  #toastLayer { position:fixed; inset:0; z-index:30; pointer-events:none; overflow:hidden; }
+  .floatText { position:absolute; transform:translate(-50%,0); font-weight:700; font-size:16px; text-shadow:0 2px 3px #0005; white-space:nowrap; animation:floatUp 1.25s ease-out forwards; }
+  @keyframes floatUp { 0%{opacity:0;transform:translate(-50%,8px) scale(.85)} 15%{opacity:1} 100%{opacity:0;transform:translate(-50%,-58px) scale(1.05)} }
+  #buffPill { display:none; position:fixed; z-index:6; left:50%; top:15px; transform:translateX(-50%); border-radius:25px; padding:7px 14px; color:#087b48; background:rgba(224,255,235,.94); border:1px solid #8de3b0; box-shadow:0 4px 14px #28654b25; font-size:12px; font-weight:700; white-space:nowrap; }
+  #audioTip { position:fixed; z-index:6; right:14px; bottom:17px; font-size:10px; color:#fff; opacity:.75; text-shadow:0 1px 3px #286; pointer-events:none; }
+  @media (max-width:650px) {
+    .panel { top:8px; padding:9px; border-radius:13px; width:174px; }
+    #statusPanel { left:8px; } #shopPanel { right:8px; width:190px; max-height:52vh; }
+    .brand { font-size:13px; margin-bottom:7px; } .stat { gap:6px; padding:5px; margin:5px 0; } .statIcon { width:27px;height:27px;font-size:15px; } .stat strong { font-size:13px; } .stat small {font-size:9px;} 
+    #sellBtn { padding:7px 4px; font-size:11px; } .hint { font-size:9px; margin-top:5px; }
+    .tab { font-size:10px; padding:5px 2px 6px; } .shopItem { padding:7px; margin-bottom:5px; } .itemName {font-size:11px;} .itemMeta,.price {font-size:9px;}
+    #bottomHint { bottom:10px; font-size:10px; padding:7px 11px; } #buffPill {top:auto;bottom:55px;font-size:10px;}
+  }
+  @media (max-width:400px) { #shopPanel { width:166px; } .panel { width:158px; } .brand {font-size:12px;} }
+</style>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/tone@14.8.49/build/Tone.js"></script>
+</head>
+<body>
+<div id="game"></div>
+
+<section id="statusPanel" class="panel glass">
+  <div class="brand"><span>🌿</span> Mini Farm Island</div>
+  <div class="stat"><div class="statIcon">🪙</div><div><small>เงินของฉัน</small><strong id="moneyValue">100 เหรียญ</strong></div></div>
+  <div class="stat"><div class="statIcon">📦</div><div><small>ผลผลิตในคลัง</small><strong id="inventoryValue">0 ชิ้น</strong></div></div>
+  <button id="sellBtn" disabled>ขายผลผลิตทั้งหมด</button>
+  <div class="hint">ปลูกพืชเพื่อเก็บเกี่ยว</div>
+</section>
+
+<section id="shopPanel" class="panel glass">
+  <div class="tabs">
+    <button class="tab active" data-tab="seeds">🛒 เมล็ดพันธุ์</button>
+    <button class="tab" data-tab="build">🔨 ก่อสร้าง</button>
+  </div>
+  <div id="shopContent"></div>
+</section>
+
+<div id="buffPill">💦 กำลังรดน้ำอัตโนมัติ <span id="buffTimer">10</span> วิ</div>
+<div id="bottomHint">เลือกเมล็ด → คลิกแปลงดิน <b>ปลูก</b> → รอจนโตเต็มที่ → คลิก <b>เก็บเกี่ยว</b></div>
+<div id="robotTag">QUIZ 🤖</div><button id="robotHit" aria-label="เปิดควิซหุ่นยนต์"></button>
+<div id="audioTip">🔊 แตะหน้าจอเพื่อเปิดเสียง</div>
+<div id="toastLayer"></div>
+<div id="modalBackdrop">
+  <div id="quizModal">
+    <h2>🤖 หุ่นยนต์ช่วยรดน้ำ</h2>
+    <p>ตอบคำถามให้ถูก รับบัฟรดน้ำไว 1.5x เป็นเวลา 10 วินาที!</p>
+    <div id="question">12 + 8 = ?</div>
+    <div id="answers"></div>
+    <div id="quizFeedback"></div>
+    <button id="closeQuiz">ปิดหน้าต่าง</button>
+  </div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+  if (!window.THREE || !window.Tone) {
+    document.body.innerHTML = '<div style="padding:30px;font:20px Kanit,sans-serif">โหลดไลบรารีไม่สำเร็จ กรุณาเชื่อมต่ออินเทอร์เน็ตแล้วเปิดไฟล์นี้ใหม่</div>';
+    return;
+  }
+
+  // ---------- Core scene ----------
+  const host = document.getElementById('game');
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x55c8f5);
+  scene.fog = new THREE.Fog(0x55c8f5, 32, 70);
+  const camera = new THREE.PerspectiveCamera(43, innerWidth / innerHeight, 0.1, 180);
+  camera.position.set(15, 13, 19);
+  const renderer = new THREE.WebGLRenderer({antialias:true, alpha:false});
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.setSize(innerWidth, innerHeight);
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.outputEncoding = THREE.sRGBEncoding;
+  renderer.toneMapping = THREE.NoToneMapping;
+  renderer.toneMappingExposure = 1.0;
+  host.appendChild(renderer.domElement);
+
+  const controls = new THREE.OrbitControls(camera, renderer.domElement);
+  controls.target.set(0, 1.7, 0.1);
+  controls.enableDamping = true;
+  controls.dampingFactor = 0.055;
+  controls.minDistance = 11;
+  controls.maxDistance = 31;
+  controls.minPolarAngle = 0.18;
+  controls.maxPolarAngle = Math.PI * 0.47;
+  controls.update();
+
+  scene.add(new THREE.HemisphereLight(0xe9fbff, 0x4b8d35, 1.35));
+  const sun = new THREE.DirectionalLight(0xfff3cf, 1.7);
+  sun.position.set(-9, 18, 10); sun.castShadow = true;
+  sun.shadow.mapSize.set(2048,2048);
+  sun.shadow.camera.left=-18; sun.shadow.camera.right=18; sun.shadow.camera.top=18; sun.shadow.camera.bottom=-18;
+  sun.shadow.bias=-0.00025; scene.add(sun);
+
+  const mat = (color, roughness=1) => new THREE.MeshStandardMaterial({color, roughness, flatShading:true});
+  const grassMat = mat(0x8fff45), grassSideMat = mat(0x55d12f), sandMat = mat(0xffca4d), soilMat = mat(0x82451f), soilEdgeMat = mat(0xb96b2b);
+  const waterMat = new THREE.MeshStandardMaterial({color:0x18bdf4, roughness:.24, metalness:.02, emissive:0x087ca5, emissiveIntensity:.18, flatShading:true});
+
+  // Low-poly ocean with animated vertex waves.
+  const waterGeo = new THREE.PlaneGeometry(180,180,75,75);
+  waterGeo.rotateX(-Math.PI/2);
+  const water = new THREE.Mesh(waterGeo, waterMat); water.position.y=-.62; water.receiveShadow=true; scene.add(water);
+  const waterBase = waterGeo.attributes.position.array.slice();
+
+  // Floating island: sandy lower rim and rounded grassy top.
+  const island = new THREE.Group(); scene.add(island);
+  const sand = new THREE.Mesh(new THREE.CylinderGeometry(9.9,9.1,1.6,28,1,false), sandMat);
+  sand.position.y=.1; sand.castShadow=true; sand.receiveShadow=true; island.add(sand);
+  const grassDome = new THREE.Mesh(new THREE.SphereGeometry(9.65,28,15,0,Math.PI*2,0,Math.PI/2), grassMat);
+  grassDome.scale.y=.035; grassDome.position.y=1.11; grassDome.castShadow=true; grassDome.receiveShadow=true; island.add(grassDome);
+  const grassTop = new THREE.Mesh(new THREE.CylinderGeometry(9.48,9.55,.22,28), grassSideMat);
+  grassTop.position.y=1.0; grassTop.castShadow=true; grassTop.receiveShadow=true; island.add(grassTop);
+
+  // A few low-poly stones around the lawn.
+  function addRock(x,z,s=1) {
+    const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(.48*s,0), mat(0x8d999d));
+    rock.position.set(x,1.24+.12*s,z); rock.rotation.set(.25,.6,.2); rock.scale.set(1.2,.75,.9); rock.castShadow=true; rock.receiveShadow=true; island.add(rock);
+  }
+  addRock(-6.6,2.9,.9); addRock(6.7,2.4,1.25); addRock(5.2,-5.7,.6); addRock(-7,-4,.52);
+
+  // Trees assembled from primitives; sway pivots are animated below.
+  const trees=[];
+  function addTree(x,z,scale=1) {
+    const pivot = new THREE.Group(); pivot.position.set(x,1.12,z); island.add(pivot);
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(.22*scale,.34*scale,1.45*scale,7),mat(0x8b4a22));
+    trunk.position.y=.68*scale; trunk.castShadow=true; pivot.add(trunk);
+    const leaves = new THREE.Group(); leaves.position.y=1.1*scale; pivot.add(leaves);
+    const c1=new THREE.Mesh(new THREE.ConeGeometry(1.12*scale,2.55*scale,7),mat(0x08a951)); c1.position.y=.92*scale; c1.castShadow=true; leaves.add(c1);
+    const c2=new THREE.Mesh(new THREE.ConeGeometry(.78*scale,1.8*scale,7),mat(0x22c96b)); c2.position.y=1.72*scale; c2.castShadow=true; leaves.add(c2);
+    trees.push({pivot,leaves,phase:Math.random()*6.28});
+  }
+  addTree(-7.0,-2.7,1.05); addTree(-3.3,-6.0,.95); addTree(5.7,-5.2,1.18); addTree(7.1,.4,.95);
+
+  // House rebuilt when upgraded.
+  const houseRoot = new THREE.Group(); houseRoot.position.set(1.25,1.15,-5.0); island.add(houseRoot);
+  let houseLevel=1;
+  function clearGroup(g) { while(g.children.length) { const c=g.children.pop(); if(c.geometry)c.geometry.dispose(); if(c.material && Array.isArray(c.material))c.material.forEach(m=>m.dispose()); else if(c.material)c.material.dispose(); } }
+  let chimneyTop = new THREE.Vector3(0,3,0);
+  function buildHouse(level) {
+    clearGroup(houseRoot);
+    const size = level===1 ? 1 : level===2 ? 1.13 : 1.28;
+    const wall = new THREE.Mesh(new THREE.BoxGeometry(2.5*size,1.8*size,2.1*size),mat(level===3?0xffebc9:0xffdfb1));
+    wall.position.y=.92*size; wall.castShadow=true; wall.receiveShadow=true; houseRoot.add(wall);
+    const band = new THREE.Mesh(new THREE.BoxGeometry(2.58*size,.25*size,2.18*size),mat(0xaaa99e)); band.position.y=1.77*size; band.castShadow=true; houseRoot.add(band);
+    const door = new THREE.Mesh(new THREE.BoxGeometry(.58*size,1.18*size,.08),mat(0x744624)); door.position.set(-.48*size,.59*size,1.07*size); houseRoot.add(door);
+    const winMat=mat(0x78c9df,.45);
+    const win = new THREE.Mesh(new THREE.BoxGeometry(.42*size,.55*size,.07),winMat); win.position.set(.82*size,1.12*size,1.075*size); houseRoot.add(win);
+    const roofColor=level===1?0xff5a00:level===2?0x12b8f2:0x176bdb;
+    const roof = new THREE.Mesh(new THREE.ConeGeometry(1.95*size,1.55*size,4),mat(roofColor));
+    roof.rotation.y=Math.PI/4; roof.position.y=2.35*size; roof.castShadow=true; houseRoot.add(roof);
+    const chimney = new THREE.Mesh(new THREE.BoxGeometry(.32*size,.8*size,.36*size),mat(0x8b8e88));
+    chimney.position.set(-.65*size,2.55*size,-.35*size); chimney.castShadow=true; houseRoot.add(chimney);
+    chimneyTop.set(-.65*size,2.98*size,-.35*size);
+    if(level>=2) {
+      const porch = new THREE.Mesh(new THREE.BoxGeometry(2.9*size,.14,.7*size),mat(0x95613c)); porch.position.set(0,.12,1.38*size); houseRoot.add(porch);
+      const awning = new THREE.Mesh(new THREE.BoxGeometry(2.7*size,.12,.9*size),mat(level===2?0xeabf4c:0x48bce4)); awning.position.set(0,1.92*size,1.48*size); awning.rotation.x=-.08; houseRoot.add(awning);
+    }
+    if(level===3) {
+      for(let i=-1;i<=1;i++) { const deco=new THREE.Mesh(new THREE.BoxGeometry(.14,.8,.14),mat(0xdcae48)); deco.position.set(i*.85*size,1.15*size,1.12*size); houseRoot.add(deco); }
+    }
+  }
+  buildHouse(1);
+
+  // Smoke particles from chimney.
+  const smoke=[];
+  function createSmoke() {
+    const mesh=new THREE.Mesh(new THREE.IcosahedronGeometry(.18,1),new THREE.MeshBasicMaterial({color:0xf3f8fa,transparent:true,opacity:.42}));
+    mesh.userData={life:0,phase:Math.random()*4}; scene.add(mesh); smoke.push(mesh); resetSmoke(mesh,true);
+  }
+  function resetSmoke(p,initial=false) {
+    p.userData.life=initial?Math.random()*.8:0;
+    p.position.copy(houseRoot.position).add(chimneyTop).add(new THREE.Vector3((Math.random()-.5)*.12,0,(Math.random()-.5)*.12));
+    p.scale.setScalar(.65+Math.random()*.75); p.material.opacity=.38;
+  }
+  function updateSmoke(dt) {
+    smoke.forEach(p=>{ p.userData.life+=dt; p.position.y+=dt*(.65+p.userData.life*.18); p.position.x+=Math.sin(p.userData.life*2+p.userData.phase)*dt*.12; p.scale.multiplyScalar(1+dt*.18); p.material.opacity=Math.max(0,.4-p.userData.life*.3); if(p.userData.life>1.3)resetSmoke(p); });
+  }
+  for(let i=0;i<9;i++)createSmoke();
+
+  // Well near the robot.
+  const well = new THREE.Group(); well.position.set(-4.4,1.15,-1.35); island.add(well);
+  const wellBase = new THREE.Mesh(new THREE.CylinderGeometry(.85,.95,.72,10),mat(0x9aa7a8)); wellBase.position.y=.36; wellBase.castShadow=true; well.add(wellBase);
+  const waterInWell = new THREE.Mesh(new THREE.CircleGeometry(.72,16),new THREE.MeshStandardMaterial({color:0x08baf4,roughness:.18,emissive:0x057ba5,emissiveIntensity:.12})); waterInWell.rotation.x=-Math.PI/2; waterInWell.position.y=.73; well.add(waterInWell);
+  const postMat=mat(0x89542e);
+  [-.62,.62].forEach(x=>{const p=new THREE.Mesh(new THREE.CylinderGeometry(.1,.12,1.55,6),postMat);p.position.set(x,1.2,0);p.castShadow=true;well.add(p);});
+  const canopy=new THREE.Mesh(new THREE.ConeGeometry(1.05,.78,4),mat(0xff3c35)); canopy.rotation.y=Math.PI/4; canopy.position.y=2.05; canopy.castShadow=true; well.add(canopy);
+
+  // Robot: body, head, arms, antenna and face details.
+  const robotRoot=new THREE.Group(); robotRoot.position.set(-5.9,1.15,1.1); island.add(robotRoot);
+  const robotBody=new THREE.Group(); robotRoot.add(robotBody);
+  const robotWhite=mat(0xf0f7f8), robotBlue=mat(0x08a8ef), robotDark=mat(0x344b5c), robotYellow=mat(0xffdc24);
+  const body=new THREE.Mesh(new THREE.BoxGeometry(.75,1.08,.5),robotWhite); body.position.y=.8; body.castShadow=true; robotBody.add(body);
+  const head=new THREE.Mesh(new THREE.BoxGeometry(.66,.46,.5),robotWhite); head.position.y=1.52; head.castShadow=true; robotBody.add(head);
+  const foot=new THREE.Mesh(new THREE.BoxGeometry(.72,.2,.5),robotBlue); foot.position.y=.15; foot.castShadow=true; robotBody.add(foot);
+  for(let i=0;i<2;i++){const eye=new THREE.Mesh(new THREE.SphereGeometry(.075,8,6),robotYellow);eye.position.set(i===0?-.17:.17,1.57,.27);robotBody.add(eye);}
+  const antenna=new THREE.Mesh(new THREE.CylinderGeometry(.025,.035,.24,6),robotDark); antenna.position.set(0,1.88,0);robotBody.add(antenna);
+  const antennaBall=new THREE.Mesh(new THREE.SphereGeometry(.09,8,6),mat(0x00d5ff));antennaBall.position.set(0,2.02,0);robotBody.add(antennaBall);
+  const armL=new THREE.Mesh(new THREE.BoxGeometry(.18,.62,.2),robotWhite);armL.position.set(-.48,.91,0);armL.rotation.z=-.2;robotBody.add(armL);
+  const armR=new THREE.Mesh(new THREE.BoxGeometry(.18,.62,.2),robotWhite);armR.position.set(.48,.91,0);armR.rotation.z=.2;robotBody.add(armR);
+  const robotBaseY=robotRoot.position.y;
+
+  // Farm plot grid. Six plots are available at the start; the rest unlock one by one.
+  const plotRoot=new THREE.Group(); island.add(plotRoot);
+  const plotPositions=[];
+  const xCols=[-2.25,.2,2.65], zRows=[-1.3,.95,3.2,5.45];
+  for(let r=0;r<4;r++) for(let c=0;c<3;c++) plotPositions.push(new THREE.Vector3(xCols[c],1.42,zRows[r]));
+  const plots=[];
+  const plotGeo=new THREE.BoxGeometry(2.25,.18,2.05);
+  const plotSurfaceGeo=new THREE.PlaneGeometry(2.05,1.85);
+  for(let i=0;i<12;i++) {
+    const g=new THREE.Group(); g.position.copy(plotPositions[i]); plotRoot.add(g);
+    const border=new THREE.Mesh(plotGeo,soilEdgeMat); border.position.y=-.07; border.receiveShadow=true; border.castShadow=true; g.add(border);
+    const dirt=new THREE.Mesh(plotSurfaceGeo,soilMat); dirt.rotation.x=-Math.PI/2; dirt.position.y=.035; dirt.receiveShadow=true; g.add(dirt);
+    plots.push({group:g,dirt,unlocked:i<6,crop:null,progress:0,ready:false,bar:null,barFill:null,seed:null});
+  }
+  function setPlotVisibility(){ plots.forEach(p=>p.group.visible=p.unlocked); }
+  setPlotVisibility();
+
+  // Crop factories. All models are built from Three.js primitive geometry.
+  const cropMaterials={tomato:mat(0xff304b), carrot:mat(0xff8614), cabbage:mat(0xaaf45c), leaf:mat(0x0dbb59), stem:mat(0x168b3d)};
+  function makeCrop(type) {
+    const g=new THREE.Group();
+    if(type==='tomato') {
+      [-.19,.08,.23].forEach((x,i)=>{const fruit=new THREE.Mesh(new THREE.SphereGeometry(.22,10,8),cropMaterials.tomato);fruit.position.set(x,.24+(i===1?.08:0),i===2?.06:-.04);fruit.scale.set(1,.92,1);fruit.castShadow=true;g.add(fruit);const leaf=new THREE.Mesh(new THREE.ConeGeometry(.09,.12,5),cropMaterials.leaf);leaf.position.set(x,.47+(i===1?.08:0),i===2?.06:-.04);g.add(leaf);});
+    } else if(type==='carrot') {
+      const root=new THREE.Mesh(new THREE.ConeGeometry(.24,.82,7),cropMaterials.carrot);root.position.y=.38;root.rotation.z=Math.PI;root.castShadow=true;g.add(root);
+      for(let i=0;i<5;i++){const leaf=new THREE.Mesh(new THREE.ConeGeometry(.09,.55,5),cropMaterials.leaf);leaf.position.set(Math.cos(i*1.25)*.13,.91,Math.sin(i*1.25)*.13);leaf.rotation.z=(i-2)*.18;leaf.castShadow=true;g.add(leaf);}
+    } else {
+      const head=new THREE.Mesh(new THREE.DodecahedronGeometry(.43,1),cropMaterials.cabbage);head.position.y=.4;head.scale.set(1,.82,1);head.castShadow=true;g.add(head);
+      for(let i=0;i<6;i++){const leaf=new THREE.Mesh(new THREE.DodecahedronGeometry(.19,0),cropMaterials.leaf);const a=i*Math.PI/3;leaf.position.set(Math.cos(a)*.29,.25,Math.sin(a)*.29);leaf.scale.set(1,.55,1);g.add(leaf);}
+    }
+    return g;
+  }
+
+  // Floating 3D progress bars that billboard toward the camera.
+  function createProgressBar() {
+    const group=new THREE.Group();
+    const bg=new THREE.Mesh(new THREE.PlaneGeometry(.92,.13),new THREE.MeshBasicMaterial({color:0x263c3c,side:THREE.DoubleSide}));
+    const fill=new THREE.Mesh(new THREE.PlaneGeometry(.84,.075),new THREE.MeshBasicMaterial({color:0x16ec83,side:THREE.DoubleSide}));
+    bg.position.z=0; fill.position.set(-.42,.002,.012); group.add(bg,fill); group.userData.fill=fill; scene.add(group);
+    return group;
+  }
+  const seedData={
+    tomato:{name:'มะเขือเทศ 🍅',cost:10,sell:25,grow:5,emoji:'🍅'},
+    carrot:{name:'แครอท 🥕',cost:20,sell:60,grow:8,emoji:'🥕'},
+    cabbage:{name:'กะหล่ำปลี 🥬',cost:50,sell:200,grow:12,emoji:'🥬'}
+  };
+
+  // ---------- Game state ----------
+  let coins=100, selectedSeed='tomato', currentTab='seeds', houseLevelState=1, unlockedCount=6;
+  const inventory={tomato:0,carrot:0,cabbage:0};
+  let buffTime=0, robotBrokenTime=0, quizQuestion=null;
+  const particles=[];
+  const clock=new THREE.Clock();
+  let soundReady=false, synthPop=null, synthBell=null, synthError=null;
+
+  // Tone.js procedural SFX. Audio starts on the first player gesture.
+  function initSound() {
+    if(soundReady || !window.Tone) return;
+    soundReady=true;
+    try {
+      Tone.start();
+      synthPop=new Tone.MembraneSynth({pitchDecay:.02,octaves:3,oscillator:{type:'sine'},envelope:{attack:.001,decay:.18,sustain:0,release:.1}}).toDestination();
+      synthBell=new Tone.Synth({oscillator:{type:'sine'},envelope:{attack:.01,decay:.3,sustain:.05,release:.6}}).toDestination();
+      synthError=new Tone.Synth({oscillator:{type:'triangle'},envelope:{attack:.01,decay:.22,sustain:0,release:.12}}).toDestination();
+      document.getElementById('audioTip').style.display='none';
+    } catch(e) { console.warn('Audio could not start:',e); }
+  }
+  function sfx(kind) {
+    initSound();
+    try {
+      const now=Tone.now();
+      if(kind==='pop'&&synthPop)synthPop.triggerAttackRelease('C4','8n',now);
+      if(kind==='plant'&&synthPop)synthPop.triggerAttackRelease('G4','16n',now);
+      if(kind==='bell'&&synthBell){synthBell.triggerAttackRelease('E6','16n',now);synthBell.triggerAttackRelease('A6','8n',now+.1);}
+      if(kind==='error'&&synthError)synthError.triggerAttackRelease('C3','8n',now);
+      if(kind==='coin'&&synthBell)synthBell.triggerAttackRelease('C6','16n',now);
+    } catch(e) { /* Audio is optional; gameplay remains available. */ }
+  }
+  window.addEventListener('pointerdown',initSound,{once:true});
+
+  function formatMoney(n){return Math.floor(n).toLocaleString('th-TH');}
+  function inventoryTotal(){return inventory.tomato+inventory.carrot+inventory.cabbage;}
+  function updateHUD(){
+    document.getElementById('moneyValue').textContent=formatMoney(coins)+' เหรียญ';
+    document.getElementById('inventoryValue').textContent=inventoryTotal()+' ชิ้น';
+    document.getElementById('sellBtn').disabled=inventoryTotal()===0;
+    document.getElementById('sellBtn').textContent=inventoryTotal()?`ขายผลผลิตทั้งหมด (${inventoryTotal()} ชิ้น)`:'ขายผลผลิตทั้งหมด';
+    renderShop();
+  }
+  function floating(text,x,y,color='#fff') {
+    const el=document.createElement('div'); el.className='floatText'; el.textContent=text; el.style.left=x+'px'; el.style.top=y+'px'; el.style.color=color;
+    document.getElementById('toastLayer').appendChild(el); setTimeout(()=>el.remove(),1300);
+  }
+  function floatingAtWorld(text,position,color='#fff') {
+    const p=position.clone().project(camera); const x=(p.x*.5+.5)*innerWidth; const y=(-p.y*.5+.5)*innerHeight;
+    if(p.z<1)floating(text,x,y,color);
+  }
+  function notify(text,color='#fff') { floating(text,innerWidth/2,innerHeight*.62,color); }
+
+  function renderShop(){
+    const box=document.getElementById('shopContent');
+    if(currentTab==='seeds') {
+      box.innerHTML='<div class="sectionLabel">เลือกเมล็ดพันธุ์ที่ต้องการปลูก</div>';
+      Object.entries(seedData).forEach(([key,s])=>{
+        const b=document.createElement('button'); b.className='shopItem'+(selectedSeed===key?' selected':'');
+        b.innerHTML=`<div class="itemMain"><div class="itemName">${s.name}</div><div class="itemMeta">ปลูก: <span class="cost">-${s.cost} 🪙</span></div></div><div class="price">ขาย: +${s.sell} 🪙<br><span style="color:#849198;font-weight:400">โต ${s.grow} วิ</span></div>`;
+        b.addEventListener('click',()=>{selectedSeed=key; sfx('pop'); renderShop();}); box.appendChild(b);
+      });
+    } else {
+      box.innerHTML='<div class="sectionLabel">ตกแต่งและขยายเกาะฟาร์ม</div>';
+      const expand=document.createElement('button'); expand.className='shopItem';
+      expand.innerHTML=`<div class="itemMain"><div class="itemName">ขยายแปลงผัก 🟫</div><div class="itemMeta">ปลดล็อกแปลงเพิ่มทีละ 1 ช่อง (${unlockedCount}/12 ช่อง)</div></div><div class="price ${unlockedCount>=12?'':'cost'}">${unlockedCount>=12?'ครบแล้ว':'-150 🪙'}</div>`;
+      expand.disabled=unlockedCount>=12; expand.addEventListener('click',()=>buyExpansion()); box.appendChild(expand);
+      const h2=document.createElement('button');h2.className='shopItem';h2.innerHTML=`<div class="itemMain"><div class="itemName">ต่อเติมบ้าน 🏠</div><div class="itemMeta">ระดับ 2 → 3 (ตอนนี้ระดับ ${houseLevelState})</div></div><div class="price ${houseLevelState>=2?'':'cost'}">${houseLevelState>=2?'ซื้อแล้ว':'-300 🪙'}</div>`; h2.disabled=houseLevelState>=2;h2.addEventListener('click',()=>buyHouse(2,300));box.appendChild(h2);
+      const h3=document.createElement('button');h3.className='shopItem';h3.innerHTML=`<div class="itemMain"><div class="itemName">บ้านสวยพิเศษ ✨</div><div class="itemMeta">อัปเกรดบ้านระดับ 3</div></div><div class="price ${houseLevelState>=3?'':'cost'}">${houseLevelState>=3?'ซื้อแล้ว':'-800 🪙'}</div>`;h3.disabled=houseLevelState>=3||houseLevelState<2;h3.addEventListener('click',()=>buyHouse(3,800));box.appendChild(h3);
+    }
+  }
+  document.querySelectorAll('.tab').forEach(tab=>tab.addEventListener('click',()=>{currentTab=tab.dataset.tab;document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('active',t===tab));renderShop();sfx('pop');}));
+
+  function buyExpansion(){
+    if(coins<150){sfx('error');notify('เงินไม่พอ! ต้องใช้ 150 เหรียญ','#ffed6c');return;}
+    if(unlockedCount>=12)return;
+    coins-=150; unlockedCount++; plots[unlockedCount-1].unlocked=true; plots[unlockedCount-1].group.visible=true;
+    updateHUD();sfx('coin');notify('ปลดล็อกแปลงใหม่! -150 🪙','#fff17a');
+  }
+  function buyHouse(level,cost){
+    if(level!==houseLevelState+1)return;
+    if(coins<cost){sfx('error');notify('เงินไม่พอ!','#ffed6c');return;}
+    coins-=cost;houseLevelState=level;houseLevel=level;buildHouse(level);updateHUD();sfx('coin');notify(`อัปเกรดบ้านระดับ ${level} สำเร็จ!`,'#a6ffcf');
+  }
+  function plant(plot,index){
+    if(!plot.unlocked||plot.crop)return;
+    const seed=seedData[selectedSeed];
+    if(coins<seed.cost){sfx('error');floatingAtWorld('เงินไม่พอ!',plot.group.position,'#ff6b5e');return;}
+    coins-=seed.cost; plot.seed=selectedSeed;plot.progress=0;plot.ready=false;
+    plot.crop=makeCrop(selectedSeed);plot.crop.position.y=.16;plot.group.add(plot.crop);
+    plot.bar=createProgressBar();plot.bar.position.copy(plot.group.position).add(new THREE.Vector3(0,1.18,0));plot.barFill=plot.bar.userData.fill;
+    updateHUD();sfx('plant');floatingAtWorld(`-${seed.cost} 🪙`,plot.group.position,'#ffcf69');
+  }
+  function harvest(plot){
+    if(!plot.ready||!plot.crop)return;
+    const key=plot.seed;inventory[key]++;const reward=seedData[key].sell;
+    plot.group.remove(plot.crop);plot.crop=null;plot.seed=null;plot.progress=0;plot.ready=false;
+    if(plot.bar){scene.remove(plot.bar);plot.bar=null;}
+    updateHUD();sfx('bell');floatingAtWorld(`เก็บเกี่ยว ${seedData[key].emoji}`,plot.group.position,'#fff');
+    notify(`เก็บ ${seedData[key].name} เข้าคลังแล้ว`,'#b4ffd2');
+  }
+  document.getElementById('sellBtn').addEventListener('click',()=>{
+    const total=inventoryTotal(); if(!total)return;
+    let earned=0; Object.keys(inventory).forEach(k=>{earned+=inventory[k]*seedData[k].sell;inventory[k]=0;});
+    coins+=earned;updateHUD();sfx('coin');floating(`+${earned} 🪙`,innerWidth*.13,innerHeight*.28,'#20b970');
+  });
+
+  // ---------- Robot quiz & effects ----------
+  const backdrop=document.getElementById('modalBackdrop');
+  const questionEl=document.getElementById('question'), answersEl=document.getElementById('answers'), feedbackEl=document.getElementById('quizFeedback');
+  function makeQuestion(){
+    const ops=['+','−','×']; const op=ops[Math.floor(Math.random()*ops.length)];
+    let a,b,answer;
+    if(op==='+'){a=10+Math.floor(Math.random()*50);b=5+Math.floor(Math.random()*40);answer=a+b;}
+    else if(op==='−'){a=20+Math.floor(Math.random()*60);b=5+Math.floor(Math.random()*Math.min(25,a-5));answer=a-b;}
+    else {a=2+Math.floor(Math.random()*9);b=2+Math.floor(Math.random()*9);answer=a*b;}
+    const opts=new Set([answer]); while(opts.size<4){const candidate=Math.max(0,answer+Math.floor(Math.random()*19)-9);opts.add(candidate);}
+    const shuffled=[...opts].sort(()=>Math.random()-.5);return {text:`${a} ${op} ${b} = ?`,answer,options:shuffled};
+  }
+  function openQuiz(){
+    if(robotBrokenTime>0){sfx('error');notify(`หุ่นยนต์กำลังซ่อม ${Math.ceil(robotBrokenTime)} วิ`,'#ffcf69');return;}
+    if(backdrop.style.display==='flex')return;
+    quizQuestion=makeQuestion();questionEl.textContent=quizQuestion.text;answersEl.innerHTML='';feedbackEl.textContent='';feedbackEl.style.color='#829099';
+    quizQuestion.options.forEach(n=>{const b=document.createElement('button');b.className='answer';b.textContent=n;b.addEventListener('click',()=>answerQuiz(n));answersEl.appendChild(b);});
+    backdrop.style.display='flex';sfx('pop');
+  }
+  function answerQuiz(n){
+    if(!quizQuestion)return;
+    [...answersEl.children].forEach(b=>b.disabled=true);
+    if(n===quizQuestion.answer){
+      buffTime=10;feedbackEl.textContent='เก่งมาก! ได้รับบัฟรดน้ำไว 10 วินาที 💦';feedbackEl.style.color='#1ca866';
+      robotBody.rotation.y+=Math.PI*2;robotRoot.userData.happy=1.7;sfx('bell');notify('ตอบถูก! พืชโตไวขึ้น 1.5 เท่า 💦','#a4ffd0');
+    }else{
+      robotBrokenTime=10;feedbackEl.textContent='อุ๊ย! ตอบผิด หุ่นยนต์กำลังซ่อมตัวเอง 10 วินาที';feedbackEl.style.color='#e15b4c';
+      robotRoot.userData.broken=10;sfx('error');spawnSparks(robotRoot.position.clone().add(new THREE.Vector3(0,1.1,0)),18);notify('ตอบผิด! หุ่นยนต์เสียแล้ว 🤖','#ffb19c');
+    }
+    setTimeout(()=>{backdrop.style.display='none';quizQuestion=null;},1250);
+  }
+  document.getElementById('closeQuiz').addEventListener('click',()=>{backdrop.style.display='none';quizQuestion=null;});
+  backdrop.addEventListener('click',e=>{if(e.target===backdrop){backdrop.style.display='none';quizQuestion=null;}});
+  function spawnSparks(pos,count){
+    for(let i=0;i<count;i++){
+      const m=new THREE.Mesh(new THREE.TetrahedronGeometry(.07+Math.random()*.07),new THREE.MeshBasicMaterial({color:Math.random()>.5?0xffcc35:0xff6b22}));
+      m.position.copy(pos);m.userData={vel:new THREE.Vector3((Math.random()-.5)*3,1+Math.random()*3,(Math.random()-.5)*3),life:.7+Math.random()*.6};scene.add(m);particles.push(m);
+    }
+  }
+  function spawnWaterDrop(pos){
+    const m=new THREE.Mesh(new THREE.SphereGeometry(.055,6,5),new THREE.MeshBasicMaterial({color:0x37e4ff}));
+    m.position.copy(pos).add(new THREE.Vector3((Math.random()-.5)*1.6,1.8+Math.random()*1.2,(Math.random()-.5)*1.6));
+    m.userData={vel:new THREE.Vector3((Math.random()-.5)*.5,-1.7-Math.random()*1.4,(Math.random()-.5)*.5),life:1.4};scene.add(m);particles.push(m);
+  }
+  function updateParticles(dt){
+    for(let i=particles.length-1;i>=0;i--){const p=particles[i];p.userData.life-=dt;p.userData.vel.y-=dt*4.2;p.position.addScaledVector(p.userData.vel,dt);if(p.position.y<1.4){p.position.y=1.4;p.userData.vel.y*=-.25;p.userData.vel.x*=.6;p.userData.vel.z*=.6;}
+      if(p.userData.life<=0){scene.remove(p);p.geometry.dispose();p.material.dispose();particles.splice(i,1);}}
+  }
+
+  // ---------- Pointer selection ----------
+  const raycaster=new THREE.Raycaster(), pointer=new THREE.Vector2();
+  let pointerDown=null;
+  const robotHit=document.getElementById('robotHit');
+  robotHit.addEventListener('click',openQuiz);
+  renderer.domElement.addEventListener('pointerdown',e=>{pointerDown={x:e.clientX,y:e.clientY};});
+  renderer.domElement.addEventListener('pointerup',e=>{
+    if(!pointerDown)return; const moved=Math.hypot(e.clientX-pointerDown.x,e.clientY-pointerDown.y);pointerDown=null;if(moved>6)return;
+    pointer.x=(e.clientX/innerWidth)*2-1;pointer.y=-(e.clientY/innerHeight)*2+1;raycaster.setFromCamera(pointer,camera);
+    const hitTargets=[];plots.forEach((p,i)=>{if(p.unlocked)hitTargets.push({obj:p.dirt,plot:p,index:i});});
+    const hits=raycaster.intersectObjects(hitTargets.map(h=>h.obj),false);
+    if(hits.length){const found=hitTargets.find(h=>h.obj===hits[0].object);if(found){if(found.plot.ready)harvest(found.plot);else if(!found.plot.crop)plant(found.plot,found.index);else floatingAtWorld('กำลังเติบโต…',found.plot.group.position,'#fff0a0');}}
+  });
+
+  // ---------- Animation & screen-space labels ----------
+  const robotWorld=new THREE.Vector3();
+  function updateOverlay(){
+    robotRoot.getWorldPosition(robotWorld);robotWorld.y+=2.35;
+    const p=robotWorld.clone().project(camera);const x=(p.x*.5+.5)*innerWidth,y=(-p.y*.5+.5)*innerHeight;
+    const tag=document.getElementById('robotTag');
+    if(p.z<1&&x>-50&&x<innerWidth+50&&y>-80&&y<innerHeight+80){tag.style.display='block';tag.style.left=x+'px';tag.style.top=y+'px';robotHit.style.display='block';robotHit.style.left=x+'px';robotHit.style.top=(y+26)+'px';}
+    else {tag.style.display='none';robotHit.style.display='none';}
+    if(buffTime>0){document.getElementById('buffPill').style.display='block';document.getElementById('buffTimer').textContent=Math.ceil(buffTime);}else document.getElementById('buffPill').style.display='none';
+    if(robotBrokenTime>0){tag.textContent=`พัง! ${Math.ceil(robotBrokenTime)}s`;tag.style.color='#ff8d6d';tag.style.borderColor='#f17b53';}else if(buffTime>0){tag.textContent='รดน้ำ 💦';tag.style.color='#8fffd0';tag.style.borderColor='#72dfb0';}else{tag.textContent='QUIZ 🤖';tag.style.color='#ffe52e';tag.style.borderColor='#f2ce27';}
+  }
+  let waterDropClock=0;
+  function animate(){
+    requestAnimationFrame(animate);
+    const dt=Math.min(clock.getDelta(),.05), t=clock.elapsedTime;
+    // Water wave mesh.
+    const pos=waterGeo.attributes.position;
+    for(let i=0;i<pos.count;i++){const x=waterBase[i*3],z=waterBase[i*3+2];pos.array[i*3+1]=waterBase[i*3+1]+Math.sin(x*.22+t*1.2)*.12+Math.cos(z*.25-t*.9)*.09;}
+    pos.needsUpdate=true;waterGeo.computeVertexNormals();
+    trees.forEach(tr=>{tr.leaves.rotation.z=Math.sin(t*.8+tr.phase)*.035;tr.leaves.rotation.x=Math.cos(t*.65+tr.phase)*.025;});
+    updateSmoke(dt);
+    // Gentle robot idle, broken shake and happy spin.
+    if(robotBrokenTime>0){robotBrokenTime=Math.max(0,robotBrokenTime-dt);robotBody.position.x=Math.sin(t*34)*.09;robotBody.rotation.z=Math.sin(t*28)*.07;}
+    else {robotBody.position.x=0;robotBody.rotation.z=Math.sin(t*1.8)*.018;}
+    if(robotRoot.userData.happy>0){robotRoot.userData.happy-=dt;robotBody.rotation.y+=dt*8;robotBody.position.y=Math.sin(t*15)*.12;}
+    else {robotBody.position.y=Math.sin(t*2)*.025;}
+    if(buffTime>0){buffTime=Math.max(0,buffTime-dt);waterDropClock+=dt;if(waterDropClock>.11){waterDropClock=0;plots.forEach(p=>{if(p.crop&&Math.random()>.55)spawnWaterDrop(p.group.position.clone().add(new THREE.Vector3(0,1.5,0)));});}}
+    plots.forEach(p=>{
+      if(!p.crop)return;
+      if(!p.ready){p.progress=Math.min(1,p.progress+dt*(buffTime>0?1.5:1)/seedData[p.seed].grow);
+        p.crop.scale.setScalar(.58+p.progress*.42);p.crop.position.y=.16+Math.sin(t*3+p.group.position.x)*.018;
+        if(p.bar){p.bar.position.copy(p.group.position).add(new THREE.Vector3(0,1.12+p.progress*.35,0));p.bar.quaternion.copy(camera.quaternion);p.barFill.scale.x=Math.max(.001,p.progress);p.barFill.position.x=-.42+.42*p.progress;}
+        if(p.progress>=1){p.ready=true;if(p.bar){scene.remove(p.bar);p.bar=null;}p.crop.scale.setScalar(1.18);p.crop.userData.bounce=1;}
+      }else if(p.crop.userData.bounce>0){p.crop.userData.bounce=Math.max(0,p.crop.userData.bounce-dt*2.8);const s=1.18+Math.sin((1-p.crop.userData.bounce)*Math.PI*3)*.08;p.crop.scale.setScalar(s);}
+    });
+    updateParticles(dt);updateOverlay();controls.update();renderer.render(scene,camera);
+  }
+  animate();
+
+  // Initial UI state and viewport handling.
+  updateHUD();
+  function resize(){camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,2));}
+  window.addEventListener('resize',resize);
+  // Prevent the browser context menu while orbiting the island.
+  renderer.domElement.addEventListener('contextmenu',e=>e.preventDefault());
+})();
+</script>
+</body>
+</html>
